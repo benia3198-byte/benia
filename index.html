@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
 <title>디에이치 반포124 3D 단지·동호수</title>
 <style>
 :root{
@@ -238,6 +239,27 @@ body.poster #titlePoster{display:block}
 body.poster #legendPoster{display:flex;flex-wrap:wrap;gap:8px 12px}
 #legendPoster .lg{font-size:16px;font-weight:600;color:#1b1d22;background:rgb(255 255 255 / .82);padding:5px 10px;border-radius:999px}
 #legendPoster .lg i{width:16px;height:16px}
+/* ---------- v2: 주변 지도 · 입지 레이어 ---------- */
+#mapbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:2px 2px 5px;pointer-events:auto}
+.mtoggle{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:0;border-radius:999px;background:var(--card);color:var(--text);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;box-shadow:0 1px 6px rgb(0 0 0 / .10);white-space:nowrap}
+.mtoggle:active{transform:scale(.97)}
+.mtoggle .dot{width:8px;height:8px;border-radius:50%;background:#B9BEC6}
+.mtoggle.on{background:#17694A;color:#FFFFFF}
+.mtoggle.on .dot{background:#7CE0AE}
+.mtoggle b{font-weight:800;letter-spacing:.02em}
+#maplayers{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1 1 auto;padding-bottom:1px}
+#maplayers::-webkit-scrollbar{display:none}
+#maplayers.off{display:none}
+.lchip{flex:0 0 auto;height:28px;padding:0 9px;border-radius:999px;border:1px solid var(--line);background:rgb(255 255 255 / .82);color:var(--quiet);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.lchip.on{background:var(--key);color:var(--on-key);border-color:transparent}
+@media (prefers-color-scheme: dark){ .lchip{background:rgb(255 255 255 / .08)} }
+#mapcredit{position:absolute;left:8px;bottom:calc(50px + env(safe-area-inset-bottom));z-index:2;pointer-events:none;display:none;
+  max-width:66vw;font-size:9.5px;font-weight:600;line-height:1.4;color:var(--quiet);
+  background:rgb(255 255 255 / .74);border:1px solid var(--line);border-radius:8px;padding:3px 7px}
+#mapcredit b{font-weight:800;color:var(--text)}
+@media (prefers-color-scheme: dark){ #mapcredit{background:rgb(16 17 20 / .62)} }
+@media (max-width:560px){ #mapcredit{max-width:56vw;bottom:calc(84px + env(safe-area-inset-bottom));font-size:9px} }
+body.poster #mapbar, body.poster #mapcredit{display:none}
 </style>
 </head>
 <body>
@@ -247,6 +269,16 @@ body.poster #legendPoster{display:flex;flex-wrap:wrap;gap:8px 12px}
     <canvas id="ov"></canvas>
     <div id="top">
       <div class="head"><h1>디에이치 반포124 3D 단지·동호수</h1><span class="sub">50개동 · 일반분양 1,801세대</span><span class="brand">구독스터디 by 베니아 · 무단 배포·불법 공유 금지</span></div>
+      <div id="mapbar">
+        <button id="mapToggle" class="mtoggle on" aria-pressed="true"><span class="dot"></span>주변 지도 <b id="mapState">ON</b></button>
+        <div id="maplayers" aria-label="입지 레이어">
+          <button class="lchip on" data-l="station">🚇 역</button>
+          <button class="lchip on" data-l="school">🏫 학군</button>
+          <button class="lchip on" data-l="river">🌊 한강</button>
+          <button class="lchip on" data-l="noise">⚠️ 소음·저층</button>
+          <button class="lchip on" data-l="rings">⭕ 500m·1km</button>
+        </div>
+      </div>
       <div id="chips"></div>
       <div id="sumbar"></div>
     </div>
@@ -255,6 +287,7 @@ body.poster #legendPoster{display:flex;flex-wrap:wrap;gap:8px 12px}
     <div id="titlePoster"></div>
     <div id="legendPoster"></div>
     <div id="wm" aria-hidden="true">by 베니아 · 구독스터디 (무단 배포·공유 금지)</div>
+    <div id="mapcredit">지도 © <b>OpenStreetMap contributors</b> · 입지 핀은 위치 표시용 (학교 배정 안내 아님)</div>
   </div>
 </div>
 <div id="plans" role="dialog" aria-modal="true" aria-label="평면도·분양가표">
@@ -306,6 +339,7 @@ const glc=document.getElementById('gl');
 const gl=glc.getContext('webgl',{antialias:true,alpha:false,preserveDrawingBuffer:true});
 const ovc=document.getElementById('ov'); const ov=ovc.getContext('2d');
 let prog,loc={},tex=null,groundBuf=null,groundN=0,bldBuf=null,bldN=0,skirtBuf=null,skirtN=0;
+let mapTex=null,mapGroundBuf=null,mapGroundN=0,mapTexReady=false,mapOn=true;   // v2: 주변 지도(OSM) 텍스처/토글
 
 const VS=`
 attribute vec3 aPos; attribute vec3 aCol; attribute vec2 aUV; attribute float aMode;
@@ -320,7 +354,8 @@ void main(){
   if(vMode<0.5){ gl_FragColor=vec4(texture2D(uTex,vUV).rgb,1.0); }
   else if(vMode<1.5){ float f=fract(vY/2.9); float band = (f<0.085 && vY>0.5) ? 0.78 : 1.0;
     float hf = clamp(vY/80.0,0.0,1.0); gl_FragColor=vec4(vCol*band*(1.0-0.10*hf),1.0); }
-  else { gl_FragColor=vec4(vCol,1.0); }
+  else if(vMode<2.5){ gl_FragColor=vec4(vCol,1.0); }
+  else { gl_FragColor=texture2D(uTex,vUV); }
 }
 `;
 function sh(type,src){ const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
@@ -355,6 +390,25 @@ function initGL(){
     };
     img.onerror=()=>{ invalidate(); };
     img.src='place_zoom.jpg';
+    // v2: 주변 지도(OSM) 바닥 텍스처 — 로컬 정적 이미지(오프라인에서도 깨지지 않음)
+    mapTex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,mapTex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([233,238,242,255]));
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    buildMapGround();
+    const mimg=new Image();
+    mimg.onload=()=>{
+      try{
+        gl.bindTexture(gl.TEXTURE_2D,mapTex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,mimg);
+        mapTexReady=true; invalidate();
+      }catch(e){ console.error(e); }
+    };
+    mimg.onerror=()=>{ invalidate(); };
+    mimg.src='map_ground.png';
   }catch(e){ console.error(e); }
 }
 function buildGround(){
@@ -376,6 +430,7 @@ function buildGround(){
 }
 
 let state={tx:-35,tz:5,dist:900,yaw:4,pitch:36};
+if(window.innerWidth>=760){ state={tx:250,tz:15,dist:1470,yaw:0,pitch:41}; }   // v2 기본 조감: 단지 + 주변 입지(역·학군·한강)가 한 화면에
 let filter='all', selected=null;
 let colorsDirty=true;
 
@@ -519,10 +574,18 @@ function render2D(){
     if(stroke){ ov.strokeStyle=stroke; ov.lineWidth=0.6; ov.stroke(); }
   }
   const x0=(0-CX)*S, x1=(IMG_W-CX)*S, z0=(0-CY)*S, z1=(IMG_H-CY)*S;
-  poly([[x0,0,z0],[x1,0,z0],[x1,0,z1],[x0,0,z1]],'#5C705F');
-  poly([[x0,0,z0],[x1,0,z0],[x1,0,(250-CY)*S],[x0,0,(250-CY)*S]],'#5F88A6');
-  poly([[x0,0,(280-CY)*S],[x1,0,(280-CY)*S],[x1,0,(420-CY)*S],[x0,0,(420-CY)*S]],'#4C5157');
-  poly([[x0,0,(980-CY)*S],[x1,0,(980-CY)*S],[x1,0,(1100-CY)*S],[x0,0,(1100-CY)*S]],'#585D63');
+  if(!mapOn){
+    poly([[x0,0,z0],[x1,0,z0],[x1,0,z1],[x0,0,z1]],'#5C705F');
+    poly([[x0,0,z0],[x1,0,z0],[x1,0,(250-CY)*S],[x0,0,(250-CY)*S]],'#5F88A6');
+    poly([[x0,0,(280-CY)*S],[x1,0,(280-CY)*S],[x1,0,(420-CY)*S],[x0,0,(420-CY)*S]],'#4C5157');
+    poly([[x0,0,(980-CY)*S],[x1,0,(980-CY)*S],[x1,0,(1100-CY)*S],[x0,0,(1100-CY)*S]],'#585D63');
+  } else {
+    // v2: Canvas 2D fallback — 지도 모드 근사 바닥(연회색 + 한강띠)
+    const mx0=-1300, mx1=1300, mz0=-1300, mz1=1300;
+    poly([[mx0,0,mz0],[mx1,0,mz0],[mx1,0,mz1],[mx0,0,mz1]],'#E7EBEF');
+    poly([[mx0,0,mz0],[mx1,0,mz0],[mx1,0,-330],[mx0,0,-330]],'#C6DCEA');
+    poly([[mx0,0,-140],[mx1,0,-140],[mx1,0,-112],[mx0,0,-112]],'#D7E7D2');
+  }
   const LIGHT=[-0.32,0.82,-0.47]; const ll=Math.hypot(LIGHT[0],LIGHT[1],LIGHT[2]);
   const shade=(nx,ny,nz)=>0.66+0.34*Math.max(0,(nx*LIGHT[0]+ny*LIGHT[1]+nz*LIGHT[2])/ll);
   const faces=[];
@@ -558,9 +621,19 @@ function render(){
   gl.clearColor(0.93,0.95,0.96,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
   gl.useProgram(prog); gl.uniformMatrix4fv(loc.uVP,false,new Float32Array(VP));
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,tex); gl.uniform1i(loc.uTex,0);
-  if(skirtBuf){ bindBuf(skirtBuf,skirtN); gl.drawArrays(gl.TRIANGLES,0,skirtN); }
-  if(groundBuf){ bindBuf(groundBuf,groundN); gl.drawArrays(gl.TRIANGLES,0,groundN); }
+  gl.activeTexture(gl.TEXTURE0); gl.uniform1i(loc.uTex,0);
+  const showMap = mapOn && mapTexReady && mapGroundBuf;
+  if(showMap){
+    // v2: 지도 ON — 넓은 OSM 바닥 텍스처(알파 페이드 포함)를 먼저 깐다
+    gl.bindTexture(gl.TEXTURE_2D,mapTex);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    bindBuf(mapGroundBuf,mapGroundN); gl.drawArrays(gl.TRIANGLES,0,mapGroundN);
+    gl.disable(gl.BLEND);
+  } else {
+    gl.bindTexture(gl.TEXTURE_2D,tex);
+    if(skirtBuf){ bindBuf(skirtBuf,skirtN); gl.drawArrays(gl.TRIANGLES,0,skirtN); }
+    if(groundBuf){ bindBuf(groundBuf,groundN); gl.drawArrays(gl.TRIANGLES,0,groundN); }
+  }
   if(bldBuf){ bindBuf(bldBuf,bldN); gl.drawArrays(gl.TRIANGLES,0,bldN); }
   drawOverlay(false);
 }
@@ -569,6 +642,7 @@ function drawOverlay(keepBg){
   ov.setTransform(dpr,0,0,dpr,0,0);
   const W=glc.clientWidth,H=glc.clientHeight;
   if(!keepBg) ov.clearRect(0,0,W,H);
+  if(mapOn) drawMapLayers(ov,W,H);
   ov.textAlign='center'; ov.textBaseline='middle';
   const fs=Math.max(9,Math.min(13,Math.round(W/70)));
   ov.font='700 '+fs+'px Pretendard,system-ui,sans-serif';
@@ -589,6 +663,201 @@ function drawOverlay(keepBg){
   }
 }
 function roundRect(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+
+/* =====================================================================
+   v2 — 주변 지도(OSM) · 입지 레이어 (역 · 학군 · 한강 · 소음 · 반경)
+   · 좌표계: OSM 실측 lat/lon → 3D 월드(x,z: 미터). 단지 배치도는 진북에서 14.0° 회전(배치도 우상단 N화살표 실측).
+   · 기준점: 구반포역 OSM 노드(37.5012899, 126.9867849). 배치도 학교 라벨 중심 ↔ OSM 반포초·반포중 중심으로 캘리브레이션.
+   ===================================================================== */
+const GEO={LAT0:37.5012899,LON0:126.9867849,MLAT:110870,MLON:111320*Math.cos(37.5012899*Math.PI/180),
+  TH:14.0*Math.PI/180,SPX:0.704,AX:1335,AY:788,EM:430.55,NM:180.7};
+const _gc=Math.cos(GEO.TH),_gs=Math.sin(GEO.TH);
+function ll2w(lat,lon){
+  const E=(lon-GEO.LON0)*GEO.MLON,N=(lat-GEO.LAT0)*GEO.MLAT;
+  const dE=E-GEO.EM,dN=N-GEO.NM;
+  const u=dE*_gc+dN*_gs,v=-dE*_gs+dN*_gc;
+  const px=GEO.AX+u/GEO.SPX,py=GEO.AY-v/GEO.SPX;
+  return [GEO.SPX*px-561.0,0.70437*py-385.0];
+}
+function px2w(px,py){ return [GEO.SPX*px-561.0,0.70437*py-385.0]; }
+const MAPTEX={latN:37.51517480918241,latS:37.491723920754524,lonW:126.97211939149271,lonE:127.00156045941962};
+const RING_C=(function(){ let sx=0,sz=0; BLD.forEach(b=>{sx+=b.x; sz+=b.z;}); return [sx/BLD.length, sz/BLD.length]; })();
+const MAPLAYERS={station:true,school:true,river:true,noise:true,rings:true};
+const STATIONS=[
+  {name:'구반포역',line:'9호선',lat:37.5012899,lon:126.9867849},
+  {name:'신반포역',line:'9호선',lat:37.5036014,lon:126.996418}
+].map(o=>Object.assign(o,{w:ll2w(o.lat,o.lon)}));
+const SCHOOLS=[
+  {name:'반포초',g:'초',bg:'#2F6FEB',lat:37.5028135,lon:126.9911336},
+  {name:'반포중',g:'중',bg:'#2F6FEB',lat:37.5030261,lon:126.9921856},
+  {name:'세화고',g:'고',bg:'#6D4FD8',lat:37.50183,lon:126.991842},
+  {name:'세화여고',g:'고',bg:'#6D4FD8',lat:37.502208,lon:126.993357},
+  {name:'신설 초(예정)',g:'신',bg:'#D9822B',w:px2w(496,780),plan:true},
+  {name:'신설 중(예정)',g:'신',bg:'#D9822B',w:px2w(568,846),plan:true}
+].map(o=>{ if(!o.w) o.w=ll2w(o.lat,o.lon); return o; });
+const NOISE_LINES={
+  roadS:[[-127,261],[-45,255],[63,251],[173,247],[276,242],[420,234],[547,225],[671,214],[711,209]],
+  line9:[[-127,251],[-45,245],[63,241],[173,237],[276,232],[420,224],[547,215],[671,204],[711,199]],
+  olympic:[[-434,-225],[-399,-217],[-346,-208],[-267,-199],[-142,-196],[52,-199],[241,-207],[330,-211],[391,-220],[481,-238],[590,-267]]
+};
+const RIVER_LABEL=[0,-438];
+const RIVER_ARROW=[[10,-158],[10,-318]];
+
+function buildMapGround(){
+  if(!gl) return;
+  const nw=ll2w(MAPTEX.latN,MAPTEX.lonW), ne=ll2w(MAPTEX.latN,MAPTEX.lonE), se=ll2w(MAPTEX.latS,MAPTEX.lonE), sw=ll2w(MAPTEX.latS,MAPTEX.lonW);
+  const y=-0.02, arr=[];
+  const push=(p,u,v)=>arr.push(p[0],y,p[1], 1,1,1, u,v, 3);
+  push(nw,0,0); push(ne,1,0); push(se,1,1);
+  push(nw,0,0); push(se,1,1); push(sw,0,1);
+  mapGroundBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,mapGroundBuf); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW);
+  mapGroundN=6;
+}
+
+function _worldPath(ctx,pts,y,close){
+  let started=false, any=false;
+  ctx.beginPath();
+  for(let i=0;i<pts.length;i++){
+    const q=project(pts[i][0],y,pts[i][1]);
+    if(!q){ started=false; continue; }
+    if(!started){ ctx.moveTo(q[0],q[1]); started=true; } else ctx.lineTo(q[0],q[1]);
+    any=true;
+  }
+  if(close) ctx.closePath();
+  return any;
+}
+function strokeWorldLine(ctx,pts,color,width,dash){
+  ctx.save(); ctx.strokeStyle=color; ctx.lineWidth=width; ctx.lineJoin='round'; ctx.lineCap='round'; ctx.setLineDash(dash||[]);
+  if(_worldPath(ctx,pts,1.0,false)) ctx.stroke();
+  ctx.restore();
+}
+function strokeWorldCircle(ctx,cx,cz,r,color,width,dash,fill){
+  const pts=[]; const n=110; for(let i=0;i<=n;i++){ const a=i/n*Math.PI*2; pts.push([cx+Math.cos(a)*r, cz+Math.sin(a)*r]); }
+  ctx.save();
+  if(_worldPath(ctx,pts,0.6,true)){
+    if(fill){ ctx.fillStyle=fill; ctx.fill(); }
+    ctx.strokeStyle=color; ctx.lineWidth=width; ctx.setLineDash(dash||[]); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawPill(ctx,sx,sy,text,o){
+  o=o||{};
+  const fs=o.fs||12, fw=o.fw||800, padX=o.padX||7, h=o.h||(fs+8);
+  ctx.save();
+  ctx.font=fw+' '+fs+'px Pretendard,system-ui,-apple-system,sans-serif';
+  const tw=ctx.measureText(text).width;
+  const dotR=o.dot?4.5:0, gap=o.dot?6:0;
+  const w=tw+padX*2+dotR*2+gap;
+  const x=sx-(o.align==='center'?w/2:(o.align==='right'?w:0));
+  const y=sy-h/2;
+  roundRect(ctx,x,y,w,h,h/2);
+  ctx.fillStyle=o.bg||'rgba(255,255,255,0.93)'; ctx.fill();
+  if(o.border){ ctx.strokeStyle=o.border; ctx.lineWidth=o.bw||1.2; if(o.dash) ctx.setLineDash(o.dash); ctx.stroke(); ctx.setLineDash([]); }
+  let tx=x+padX;
+  if(o.dot){ ctx.beginPath(); ctx.arc(tx+dotR,y+h/2,dotR,0,Math.PI*2); ctx.fillStyle=o.dot; ctx.fill(); tx+=dotR*2+gap; }
+  ctx.fillStyle=o.fg||'#111214'; ctx.textAlign='left'; ctx.textBaseline='middle';
+  ctx.fillText(text,tx,y+h/2+0.5);
+  ctx.restore();
+  return {x:x,y:y,w:w,h:h};
+}
+function drawBadge(ctx,sx,sy,glyph,bg,r){
+  r=r||9;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(sx,sy,r+1.8,0,Math.PI*2); ctx.fillStyle='rgba(255,255,255,0.96)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(sx,sy,r,0,Math.PI*2); ctx.fillStyle=bg; ctx.fill();
+  ctx.fillStyle='#FFFFFF'; ctx.font='800 '+(r+1.5)+'px Pretendard,system-ui,-apple-system,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(glyph,sx,sy+0.5);
+  ctx.restore();
+}
+function drawArrow(ctx,a0,a1,color,width,dash){
+  const p0=project(a0[0],2,a0[1]), p1=project(a1[0],2,a1[1]);
+  if(!p0||!p1) return;
+  ctx.save();
+  ctx.strokeStyle=color; ctx.lineWidth=width; ctx.lineCap='round'; ctx.setLineDash(dash||[]);
+  ctx.beginPath(); ctx.moveTo(p0[0],p0[1]); ctx.lineTo(p1[0],p1[1]); ctx.stroke();
+  ctx.setLineDash([]);
+  const ang=Math.atan2(p1[1]-p0[1],p1[0]-p0[0]), hl=11;
+  ctx.fillStyle=color; ctx.beginPath();
+  ctx.moveTo(p1[0],p1[1]);
+  ctx.lineTo(p1[0]-hl*Math.cos(ang-0.42), p1[1]-hl*Math.sin(ang-0.42));
+  ctx.lineTo(p1[0]-hl*Math.cos(ang+0.42), p1[1]-hl*Math.sin(ang+0.42));
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function drawMapLayers(ctx,W,H){
+  const mob=W<560;
+  const fs=mob?10.5:12;
+  ctx.save(); ctx.textBaseline='middle'; ctx.textAlign='left';
+  /* ---- 반경 500m · 1km ---- */
+  if(MAPLAYERS.rings){
+    const rc=RING_C;
+    strokeWorldCircle(ctx,rc[0],rc[1],500,'rgba(64,84,104,0.55)',1.3,[5,6],'rgba(64,84,104,0.045)');
+    strokeWorldCircle(ctx,rc[0],rc[1],1000,'rgba(64,84,104,0.45)',1.3,[3,7],null);
+    [[500,'반경 500m',[-0.85,-2.3,0.95,2.3]],[1000,'반경 1km',[-0.4,0.95,2.3,-2.3]]].forEach(function(it){
+      it[2].forEach(function(a){
+        const q=project(rc[0]+it[0]*Math.cos(a),0.8,rc[1]+it[0]*Math.sin(a));
+        if(!q) return;
+        if(q[0]<70||q[0]>W-70||q[1]<128||q[1]>H-64) return;
+        drawPill(ctx,q[0],q[1],it[1],{fs:fs-1.5,fw:700,bg:'rgba(255,255,255,0.85)',fg:'#46586A',border:'rgba(64,84,104,0.35)',align:'center',h:fs+1,padX:6});
+      });
+    });
+  }
+  /* ---- 도로·철도 소음 / 저층 주의 ---- */
+  if(MAPLAYERS.noise){
+    strokeWorldLine(ctx,NOISE_LINES.olympic,'rgba(226,122,28,0.82)',2.4,[8,7]);
+    strokeWorldLine(ctx,NOISE_LINES.roadS,'rgba(226,122,28,0.90)',2.6,[8,7]);
+    strokeWorldLine(ctx,NOISE_LINES.line9,'rgba(217,72,59,0.88)',1.8,[3,6]);
+    let q=project(-70,1,300); if(q) drawPill(ctx,q[0],q[1],'신반포로 대로변 · 저층 소음 주의',{fs:fs-1,fw:800,fg:'#9A4A06',bg:'rgba(255,247,235,0.92)',border:'rgba(226,122,28,0.65)',dot:'#E27A1C',align:'center'});
+    q=project(300,1,206); if(q) drawPill(ctx,q[0],q[1],'지하 9호선 병행 (신반포로 하부)',{fs:fs-2,fw:700,fg:'#A9271B',bg:'rgba(255,242,240,0.90)',border:'rgba(217,72,59,0.55)',dot:'#D9483B',align:'center',h:fs+2,padX:6});
+    q=project(mob?-100:-250,1,-295); if(q) drawPill(ctx,q[0],q[1],'올림픽대로변 · 저층 주의 (한강녹지 완충)',{fs:fs-1,fw:800,fg:'#9A4A06',bg:'rgba(255,247,235,0.92)',border:'rgba(226,122,28,0.65)',dot:'#E27A1C',align:'center'});
+  }
+  /* ---- 한강 방향 ---- */
+  if(MAPLAYERS.river){
+    drawArrow(ctx,RIVER_ARROW[0],RIVER_ARROW[1],'rgba(31,111,178,0.85)',2.6,[7,6]);
+    let q=project(RIVER_LABEL[0],2,RIVER_LABEL[1]);
+    if(q) drawPill(ctx,q[0],q[1],'한강 · 반포한강공원 (북측 수변 조망 방향)',{fs:fs+0.5,fw:800,fg:'#FFFFFF',bg:'rgba(31,111,178,0.92)',dot:'#BFE3FF',align:'center',h:fs+11,padX:9});
+  }
+  /* ---- 지하철역 ---- */
+  if(MAPLAYERS.station){
+    STATIONS.forEach(function(st){
+      const w=st.w;
+      strokeWorldCircle(ctx,w[0],w[1],400,'rgba(169,130,43,0.60)',1.4,[4,5],'rgba(205,163,66,0.13)');
+      const q=project(w[0],1,w[1]); if(!q) return;
+      drawBadge(ctx,q[0]-2,q[1]-12,'9','#A9822B',mob?8:9);
+      drawPill(ctx,q[0]+(mob?10:13),q[1]-12,st.name+' · '+st.line,{fs:fs,dot:'#A9822B',border:'rgba(169,130,43,0.6)',align:'left'});
+      drawPill(ctx,q[0]+(mob?10:13),q[1]+(mob?8:8),'역 도보권 400m',{fs:fs-2.5,fw:700,fg:'#7A5B14',bg:'rgba(255,248,230,0.88)',border:'rgba(169,130,43,0.35)',align:'left',h:fs+1,padX:5});
+    });
+  }
+  /* ---- 학군 ---- */
+  if(MAPLAYERS.school){
+    SCHOOLS.forEach(function(sc){
+      const q=project(sc.w[0],1,sc.w[1]); if(!q) return;
+      drawBadge(ctx,q[0]-2,q[1]-12,sc.g,'rgba(17,18,20,0.70)',mob?8:9);
+      drawPill(ctx,q[0]+(mob?10:13),q[1]-12,sc.name,{fs:fs,dot:sc.bg,border:sc.plan?'rgba(217,130,43,0.7)':'rgba(17,18,20,0.18)',dash:sc.plan?[4,3]:null,align:'left'});
+    });
+  }
+  ctx.restore();
+}
+
+/* ---- 지도 토글 · 레이어 칩 ---- */
+const _Q=new URLSearchParams(location.search);
+mapOn = _Q.get('map')==='0' ? false : !(_Q.has('shot') && !_Q.has('map'));
+function applyMapUI(){
+  const tb=document.getElementById('mapToggle'); if(!tb) return;
+  tb.classList.toggle('on',mapOn); tb.setAttribute('aria-pressed',mapOn?'true':'false');
+  const ms=document.getElementById('mapState'); if(ms) ms.textContent=mapOn?'ON':'OFF';
+  const ml=document.getElementById('maplayers'); if(ml) ml.classList.toggle('off',!mapOn);
+  const mc=document.getElementById('mapcredit'); if(mc) mc.style.display=mapOn?'block':'none';
+  invalidate();
+}
+function setMap(on){ mapOn=!!on; applyMapUI(); }
+(function wireMapUI(){
+  const tb=document.getElementById('mapToggle'); if(tb) tb.onclick=function(){ setMap(!mapOn); };
+  document.querySelectorAll('#maplayers .lchip').forEach(function(b){
+    b.onclick=function(){ const k=b.dataset.l; MAPLAYERS[k]=!MAPLAYERS[k]; b.classList.toggle('on',MAPLAYERS[k]); invalidate(); };
+  });
+  applyMapUI();
+})();
 
 function frame(){
   if(needsDraw){ needsDraw=false; render(); }
@@ -657,7 +926,8 @@ const PRESETS=[
   ['전체 탑뷰',{tx:-30,tz:0,dist:900,yaw:0,pitch:86}],
   ['1단지',{tx:(350-CX)*S,tz:(700-CY)*S,dist:400,yaw:6,pitch:30}],
   ['2단지',{tx:(1080-CX)*S,tz:(700-CY)*S,dist:460,yaw:4,pitch:30}],
-  ['3단지',{tx:(1700-CX)*S,tz:(690-CY)*S,dist:380,yaw:0,pitch:32}]
+  ['3단지',{tx:(1700-CX)*S,tz:(690-CY)*S,dist:380,yaw:0,pitch:32}],
+  ['입지 한눈에',{tx:250,tz:15,dist:1470,yaw:0,pitch:41}]
 ];
 const presEl=document.getElementById('presets');
 (function(){
@@ -1114,12 +1384,12 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(lightEl.classL
 window.__ui={openPlans,closePlans,showUnit,updateSummary,renderPlans,moneyCalc};
 
 /* ---------- tween ---------- */
-const Tween={from:null,to:null,t0:0,dur:0,
-  to_(cfg,dur){ this.from={...state}; this.to=cfg; this.t0=performance.now(); this.dur=dur; const step=(now)=>{
+const Tween={from:null,tgt:null,t0:0,dur:0,
+  to_(cfg,dur){ this.from={...state}; this.tgt=cfg; this.t0=performance.now(); this.dur=dur; const step=(now)=>{
     let k=Math.min(1,(now-this.t0)/this.dur); const e=1-Math.pow(1-k,3);
-    for(const key in this.to){ state[key]=this.from[key]+(this.to[key]-this.from[key])*e; }
+    for(const key in this.tgt){ state[key]=this.from[key]+(this.tgt[key]-this.from[key])*e; }
     invalidate(); if(k<1) requestAnimationFrame(step); }; requestAnimationFrame(step); }};
-Tween.to=function(cfg,dur){ Tween.to_(cfg,dur); };
+Tween.to=function(cfg,dur){ Tween.to_(cfg,dur); };   // v2 fix: 내부 목표 필드를 tgt로 분리(원본은 this.to=cfg가 메서드를 덮어써 두 번째 프리셋 클릭이 실패)
 
 /* ---------- poster mode ---------- */
 const params=new URLSearchParams(location.search);
@@ -1145,6 +1415,8 @@ if(shot){
 window.addEventListener('resize',()=>{ resize(); invalidate(); });
 initGL();
 window.__state=state; window.__setState=(o)=>{Object.assign(state,o); invalidate();};
+window.__setMap=setMap; window.__mapOn=()=>mapOn; window.__mapLayers=MAPLAYERS; window.__geo={ll2w:ll2w,px2w:px2w,GEO:GEO,RING_C:RING_C,STATIONS:STATIONS,SCHOOLS:SCHOOLS};
+window.__projP=(x,y,z)=>project(x,y,z);
 window.__dbg={proj:(id)=>{const b=BLD.find(x=>x.id===id); return b?project(b.x,b.h+2,b.z):null;}, sel:(id)=>select(BLD.find(x=>x.id===id)||null)};
 })();
 </script>
