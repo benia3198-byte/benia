@@ -1,6 +1,10 @@
 (function () {
   'use strict';
 
+  window.__mapErrors = [];
+  window.addEventListener('error', function (e) { window.__mapErrors.push(String((e && e.message) || e)); });
+  window.addEventListener('unhandledrejection', function (e) { window.__mapErrors.push('rejection: ' + (e && e.reason && (e.reason.message || e.reason))); });
+
   var CAFE_URL = 'https://cafe.naver.com/beniahome';
   var COACH_URL = 'https://contents.premium.naver.com/benia/beniatv/contents/261224183651439rh';
   var CHIP_LABEL = { all: '전체', geupmae: '급매', jupjup: '미분양·줍줍', shop: '상가', rental: '임대' };
