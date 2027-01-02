@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>청약전략연구소 맵 — 서울 급매·줍줍·미분양·상가·임대 지도</title>
+  <meta name="description" content="청약전략연구소 맵 — 서울 급매 77건, 줍줍·미분양·상가 156건, LH·SH·민간임대 15건을 지도에서 한눈에. 유형·가격대 필터와 공식 공고·카페 링크." />
+  <meta name="theme-color" content="#14213D" />
+  <link rel="canonical" href="https://benia3198-byte.github.io/benia/map/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="청약전략연구소 맵" />
+  <meta property="og:description" content="서울 급매 · 줍줍 · 미분양 · 상가 · 임대를 지도에서 한눈에" />
+  <meta property="og:url" content="https://benia3198-byte.github.io/benia/map/" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2314213D'/%3E%3Cpath d='M32 13c-8.3 0-15 6.5-15 14.6C17 38.5 32 51 32 51s15-12.5 15-23.4C47 19.5 40.3 13 32 13z' fill='%23C9A24B'/%3E%3Ccircle cx='32' cy='27.5' r='5.5' fill='%2314213D'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="36" height="36"><rect width="64" height="64" rx="16" fill="#14213D"/><path d="M32 13c-8.3 0-15 6.5-15 14.6C17 38.5 32 51 32 51s15-12.5 15-23.4C47 19.5 40.3 13 32 13z" fill="#C9A24B"/><circle cx="32" cy="27.5" r="5.5" fill="#14213D"/></svg>
+      </div>
+      <div class="brand-txt">
+        <h1>청약전략연구소 <span>맵</span></h1>
+        <p>서울 급매 · 줍줍 · 미분양 · 상가 · 임대를 지도에서 한눈에</p>
+      </div>
+    </div>
+    <nav class="cta" aria-label="바로가기">
+      <a class="btn btn-ghost" id="ctaCafeTop" href="https://cafe.naver.com/beniahome" target="_blank" rel="noopener">청약전략연구소 카페</a>
+      <a class="btn btn-gold" id="ctaCoachTop" href="https://contents.premium.naver.com/benia/beniatv/contents/261224183651439rh" target="_blank" rel="noopener">1:1 청약 코칭 안내 <span aria-hidden="true">→</span></a>
+    </nav>
+  </header>
+
+  <section class="controls" aria-label="검색과 필터">
+    <div class="search-row">
+      <div class="searchbox">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="단지명 · 지역 · 태그 검색 (예: 올림픽파크포레온, 강남구, 상가)" aria-label="단지명·지역 검색" />
+        <button id="qClear" class="q-clear" type="button" aria-label="검색어 지우기" hidden>×</button>
+      </div>
+      <div class="stats" aria-live="polite">
+        <span class="stat-strong"><strong id="statVisible">0</strong>건</span>
+        <span class="stat-sep">·</span>
+        <span id="statPin">지도 0건</span>
+      </div>
+    </div>
+    <div class="chips-row">
+      <div class="chips" id="typeChips" role="tablist" aria-label="유형 필터">
+        <button class="chip active" data-chip="all">전체 <em></em></button>
+        <button class="chip" data-chip="geupmae"><i class="dot" style="--c:#14213D"></i>급매 <em></em></button>
+        <button class="chip" data-chip="jupjup"><i class="dot" style="--c:#0E9F6E"></i>미분양·줍줍 <em></em></button>
+        <button class="chip" data-chip="shop"><i class="dot" style="--c:#7C3AED"></i>상가 <em></em></button>
+        <button class="chip" data-chip="rental"><i class="dot" style="--c:#C99700"></i>임대 <em></em></button>
+      </div>
+      <div class="chips price" id="priceChips" role="group" aria-label="가격대 필터">
+        <span class="chip-label">가격대</span>
+        <button class="chip sm active" data-band="all">전체</button>
+        <button class="chip sm" data-band="~5">~5억</button>
+        <button class="chip sm" data-band="5-9">5~9억</button>
+        <button class="chip sm" data-band="9-12">9~12억</button>
+        <button class="chip sm" data-band="12+">12억+</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="물건 목록">
+      <div class="side-head">
+        <div><strong id="listTitle">전체</strong> <span id="listCount"></span></div>
+        <span class="side-sort">진행 중 우선</span>
+      </div>
+      <div id="list" class="list"></div>
+      <div class="side-foot">
+        <p>데이터 기준 2027-01-02 · 서울 급매 77 · 줍줍·미분양·상가 156 · LH·SH·민간임대 15</p>
+        <p>본 페이지는 정보 제공용이며 투자 권유가 아닙니다. 시세·일정은 변동될 수 있습니다.</p>
+      </div>
+    </aside>
+
+    <section class="mapwrap" id="mapwrap" aria-label="지도">
+      <div id="map"></div>
+      <div class="map-badge" id="mapBadge" aria-live="polite">현재 지도 안 <strong>0</strong>건</div>
+      <div class="legend" id="legend" aria-label="범례">
+        <span><i style="--c:#14213D"></i>급매</span>
+        <span><i style="--c:#0E9F6E"></i>줍줍·청약</span>
+        <span><i style="--c:#2563EB"></i>선착순·미분양</span>
+        <span><i style="--c:#7C3AED"></i>상가</span>
+        <span><i style="--c:#C99700"></i>임대</span>
+      </div>
+      <div class="view-tabs" role="tablist" aria-label="지도·목록 전환">
+        <button type="button" data-view="map" class="active">지도</button>
+        <button type="button" data-view="list">목록</button>
+      </div>
+    </section>
+
+    <aside class="detail" id="detail" aria-hidden="true" aria-label="물건 상세"></aside>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>
