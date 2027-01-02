@@ -13,10 +13,13 @@
   <meta property="og:url" content="https://benia3198-byte.github.io/benia/map/" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2314213D'/%3E%3Cpath d='M32 13c-8.3 0-15 6.5-15 14.6C17 38.5 32 51 32 51s15-12.5 15-23.4C47 19.5 40.3 13 32 13z' fill='%23C9A24B'/%3E%3Ccircle cx='32' cy='27.5' r='5.5' fill='%2314213D'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" crossorigin="" />
+  <link rel="stylesheet" href="style.css?v=2" />
 </head>
 <body>
   <header class="topbar">
@@ -51,10 +54,10 @@
     <div class="chips-row">
       <div class="chips" id="typeChips" role="tablist" aria-label="유형 필터">
         <button class="chip active" data-chip="all">전체 <em></em></button>
-        <button class="chip" data-chip="geupmae"><i class="dot" style="--c:#14213D"></i>급매 <em></em></button>
-        <button class="chip" data-chip="jupjup"><i class="dot" style="--c:#0E9F6E"></i>미분양·줍줍 <em></em></button>
+        <button class="chip" data-chip="geupmae"><i class="dot" style="--c:#1E293B"></i>급매 <em></em></button>
+        <button class="chip" data-chip="jupjup"><i class="dot" style="--c:#0D9488"></i>미분양·줍줍 <em></em></button>
         <button class="chip" data-chip="shop"><i class="dot" style="--c:#7C3AED"></i>상가 <em></em></button>
-        <button class="chip" data-chip="rental"><i class="dot" style="--c:#C99700"></i>임대 <em></em></button>
+        <button class="chip" data-chip="rental"><i class="dot" style="--c:#D97706"></i>임대 <em></em></button>
       </div>
       <div class="chips price" id="priceChips" role="group" aria-label="가격대 필터">
         <span class="chip-label">가격대</span>
@@ -82,14 +85,20 @@
 
     <section class="mapwrap" id="mapwrap" aria-label="지도">
       <div id="map"></div>
-      <div class="map-badge" id="mapBadge" aria-live="polite">현재 지도 안 <strong>0</strong>건</div>
+      <div class="map-tools">
+        <button type="button" class="map-home" id="homeBtn" aria-label="지도 범위 전환">전국 보기</button>
+        <div class="map-badge" id="mapBadge" aria-live="polite">현재 지도 안 <strong>0</strong>건</div>
+      </div>
       <div class="legend" id="legend" aria-label="범례">
-        <span><i style="--c:#14213D"></i>급매</span>
-        <span><i style="--c:#0E9F6E"></i>줍줍·청약</span>
+        <span><i style="--c:#1E293B"></i>급매</span>
+        <span><i style="--c:#0D9488"></i>줍줍·청약</span>
         <span><i style="--c:#2563EB"></i>선착순·미분양</span>
         <span><i style="--c:#7C3AED"></i>상가</span>
-        <span><i style="--c:#C99700"></i>임대</span>
+        <span><i style="--c:#D97706"></i>임대</span>
       </div>
+      <button type="button" class="tile-toggle" id="tileToggle" aria-label="지도 배경 전환">
+        <i class="tt-ico" aria-hidden="true"></i><span id="tileToggleTxt">지도 배경 · 미니멀</span>
+      </button>
       <div class="view-tabs" role="tablist" aria-label="지도·목록 전환">
         <button type="button" data-view="map" class="active">지도</button>
         <button type="button" data-view="list">목록</button>
@@ -101,6 +110,8 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
-  <script src="app.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js" crossorigin=""></script>
+  <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.20/leaflet-maplibre-gl.js" crossorigin=""></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>
